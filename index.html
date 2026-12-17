@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distancias de voladura</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d232a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Voladuras">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#1d232a;--muted:#687180;--line:#e1ddd4;--accent:#d9480f;--sel:#1c64c4;--ok:#2b8a3e;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;font-family:'IBM Plex Sans',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.4}
+header{background:#1d232a;color:#fff;padding:14px 16px}
+header h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.01em}
+header h1 span{color:#ff8a4c}
+header p{margin:3px 0 0;color:#a9b1bd;font-size:13px}
+main{display:grid;gap:12px;padding:12px;max-width:1400px;margin:0 auto}
+@media(min-width:980px){
+  main{grid-template-columns:minmax(0,1fr) 430px;align-items:start}
+  #mapCard{grid-column:1;grid-row:1 / span 6;position:sticky;top:12px}
+  main>.card:not(#mapCard){grid-column:2}
+}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 12px 14px}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;font-weight:600}
+button,.btn{font:inherit;font-size:14px;border:1px solid #d3cec3;background:#fff;border-radius:8px;padding:8px 12px;cursor:pointer;color:var(--ink);display:inline-flex;align-items:center;gap:6px;line-height:1.2}
+button:hover,.btn:hover{background:#f7f5f0}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:#c13f0c}
+button.on{background:var(--sel);color:#fff;border-color:var(--sel)}
+button.ghost{border-color:transparent;background:transparent;color:var(--muted);padding:6px 8px}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stack{display:grid;gap:10px}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+select,input[type=text],input[type=number],textarea{font:inherit;font-size:16px;border:1px solid #d3cec3;border-radius:8px;padding:8px 9px;background:#fff;color:var(--ink);min-width:0;width:100%}
+textarea{font-family:'IBM Plex Mono',monospace;font-size:14px}
+.hint{font-size:12.5px;color:var(--muted);margin:0}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+#map{width:100%;height:60vh;min-height:330px;background:#fbfaf6;border-radius:8px;touch-action:none;display:block;border:1px solid var(--line);user-select:none;-webkit-user-select:none;cursor:grab}
+#map.adding{cursor:crosshair}
+@media(min-width:980px){#map{height:calc(100vh - 170px)}}
+.maptools{margin-bottom:8px}
+.maptools select{width:auto;font-size:14px;padding:7px}
+#mapMsg{min-height:20px;margin-top:8px;font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:4px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:6px 6px;border-bottom:1px solid var(--line)}
+td{padding:7px 6px;border-bottom:1px solid #f0ede6;vertical-align:middle}
+td.num{text-align:right;font-family:'IBM Plex Mono',monospace;white-space:nowrap}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.pts td{padding:4px 4px}
+.pts input,.pts select{font-size:14px;padding:5px 6px}
+.radius-row{display:grid;grid-template-columns:22px 110px 1fr auto;gap:8px;align-items:center}
+.swatch{width:18px;height:18px;border-radius:4px}
+#cfgRadii summary::-webkit-details-marker{display:none}
+details summary{cursor:pointer;font-size:14px;color:var(--sel);padding:4px 0}
+.modal{position:fixed;inset:0;background:rgba(20,24,30,.55);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.modal.open{display:flex}
+.sheet{background:#fff;width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:14px 14px 0 0;padding:16px}
+@media(min-width:700px){.modal{align-items:center}.sheet{border-radius:14px}}
+.sheet h3{margin:0 0 10px;font-size:17px}
+.calib-wrap{overflow:auto;max-height:52vh;border:1px solid var(--line);border-radius:8px;background:#eee;position:relative}
+.calib-wrap img{display:block;max-width:none}
+.calib-mark{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #d9480f;pointer-events:none;color:#fff;font:700 11px/18px 'IBM Plex Sans',sans-serif;text-align:center;background:#d9480f}
+.ok{color:var(--ok)}.err{color:#c92a2a}
+.empty{padding:16px;text-align:center;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Distancias de <span>voladura</span></h1>
+  <p>Vista previa con los puntos del GPS. No reemplaza el plano oficial de planeación. <span style="opacity:.6">· v2026-12-09<span id="offTag"></span></span></p>
+  <button id="btnInstall" style="display:none;margin-top:8px;background:#ff8a4c;border-color:#ff8a4c;color:#1d232a;font-weight:600">⬇ Instalar como app</button>
+</header>
+<main>
+  <section class="card" id="ptsCard">
+    <h2>1 · Voladura y puntos</h2>
+    <div class="stack">
+      <label class="f">Nombre de la voladura
+        <input type="text" id="blastName" placeholder="Ej. Tajo Norte · B-12 · 16-nov">
+      </label>
+      <div class="row" style="gap:8px">
+        <label class="btn primary" style="background:var(--accent);color:#fff;border-color:var(--accent)">⬆ Subir archivo<input type="file" id="fileIn" accept=".gpx,.kml,.csv,.txt,application/gpx+xml,text/csv,text/plain" hidden multiple></label>
+        <button id="btnPaste">Pegar puntos</button>
+        <button id="btnAdd">Agregar punto</button>
+        <button id="btnNew">＋ Nueva voladura</button>
+        <button id="btnHist">🕘 Historial</button>
+        <button id="btnDemo" class="ghost">Ejemplo</button>
+        <button id="btnClear" class="ghost">Borrar todo</button>
+      </div>
+      <p class="hint">Archivo .gpx del Garmin con puntos y rutas (BaseCamp, o la carpeta GPX del equipo conectado por USB), .kml de Google Earth o .csv/.txt con <span class="mono">nombre, coordenadas</span>.</p>
+      <div id="importMsg" class="hint"></div>
+      <div id="blastList"></div>
+      <details id="ptsDetails">
+        <summary id="ptsSummary">Puntos cargados (0)</summary>
+        <div id="ptsList"></div>
+      </details>
+      <details id="trkDetails">
+        <summary id="trkSummary">Rutas del croquis (0)</summary>
+        <div id="trkList"></div>
+      </details>
+    </div>
+  </section>
+
+  <section class="card" id="mapCard">
+    <div class="row maptools">
+      <select id="mapSys" title="Sistema de coordenadas del mapa"></select>
+      <button id="btnFit">⤢ Ajustar</button>
+      <button id="btnTapAdd">＋ Tocar para agregar</button>
+      <button id="btnBg">🗺 Plano de fondo</button>
+      <button id="btnTracks">〰 Rutas</button>
+      <button id="btnHoles" class="ghost">Nombres de pozos</button>
+    </div>
+    <div id="assignBar" style="display:none;flex-wrap:wrap;gap:8px 10px;align-items:center;background:#1c64c4;color:#fff;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:14px"></div>
+    <svg id="map" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="legend">
+      <span><i style="background:#d9480f"></i>Voladura</span>
+      <span><i style="background:#343a40;border-radius:2px"></i>Equipo</span>
+      <span><i style="background:#1c7ed6;box-shadow:0 0 0 3px #1c7ed633"></i>Referencia (<span id="lgRef">radio 10 m</span>)</span>
+      <span><i style="background:#e03131;border-radius:2px;height:3px;width:14px;vertical-align:3px"></i>Equipos</span>
+      <span><i style="background:#2f9e44;border-radius:2px;height:3px;width:14px;vertical-align:3px"></i>Personal</span>
+      <span><i style="background:#4a3f35;border-radius:1px;height:3px;width:14px;vertical-align:3px"></i>Ruta recorrida</span>
+      <span>– – distancia a la voladura</span>
+    </div>
+    <div id="mapMsg" class="hint"></div>
+  </section>
+
+  <section class="card">
+    <details id="cfgRadii">
+    <summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;color:var(--ink)"><h2 style="margin:0;flex:1">2 · Radios por defecto (configuración)</h2><span class="hint" id="cfgSum"></span><span style="color:var(--muted)">▾</span></summary>
+    <p class="hint" style="margin:10px 0">Cada voladura nueva arranca con estos valores. Para una voladura distinta (ej. equipos a 300 m), cámbiala en la lista de Voladuras de la tarjeta 1.</p>
+    <div id="radii" class="stack" style="gap:8px"></div>
+    <div class="row" style="margin-top:10px"><button id="btnAddR">＋ Agregar radio</button></div>
+    <div class="stack" style="margin-top:14px;gap:6px">
+      <span class="hint" style="font-weight:600;color:var(--ink)">Radio de las referencias</span>
+      <div class="radius-row"><div class="swatch" style="background:#1c7ed6"></div><input type="number" id="refRIn" inputmode="numeric" min="0" step="5" aria-label="Radio de referencias en metros"><span class="hint">m alrededor de cada punto de referencia (0 = sin círculo)</span><span></span></div>
+    </div>
+    <div class="stack" style="margin-top:14px;gap:8px">
+      <span class="hint" style="font-weight:600;color:var(--ink)">Forma del radio</span>
+      <div class="row" style="gap:6px"><button id="shPozo">Desde cada pozo (como planeación)</button><button id="shCont">Desde el contorno</button></div>
+      <p class="hint" id="shHint"></p>
+    </div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>3 · Distancias</h2>
+    <div id="distTable"></div>
+    <p class="hint" style="margin-top:8px">Distancia horizontal a la voladura más cercana (al pozo más cercano o al contorno, según la forma elegida). Rumbo medido desde el centro de esa voladura, respecto al norte de cuadrícula.</p>
+  </section>
+
+  <section class="card">
+    <h2>4 · Compartir</h2>
+    <div class="row">
+      <button id="btnCopy" class="primary">Copiar resumen</button>
+      <button id="btnCsv">Descargar tabla (CSV)</button>
+      <button id="btnPng">Descargar imagen del mapa</button>
+    </div>
+    <div id="exportMsg" class="hint" style="margin-top:8px"></div>
+  </section>
+</main>
+
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+
+<script>
+/* ===== Proyecciones (Transversa de Mercator, elipsoide WGS84 ≈ GRS80/MAGNA-SIRGAS) ===== */
+const D2R=Math.PI/180, A_=6378137, F_=1/298.257223563, E2=F_*(2-F_), EP2=E2/(1-E2);
+function mArc(phi){const e4=E2*E2,e6=e4*E2;return A_*((1-E2/4-3*e4/64-5*e6/256)*phi-(3*E2/8+3*e4/32+45*e6/1024)*Math.sin(2*phi)+(15*e4/256+45*e6/1024)*Math.sin(4*phi)-(35*e6/3072)*Math.sin(6*phi));}
+function tmFwd(p,lat,lon){
+  const phi=lat*D2R,lam=lon*D2R,lam0=p.lon0*D2R,s=Math.sin(phi),c=Math.cos(phi),t=Math.tan(phi);
+  const N=A_/Math.sqrt(1-E2*s*s),T=t*t,C=EP2*c*c,a=(lam-lam0)*c;
+  const x=p.k0*N*(a+(1-T+C)*a**3/6+(5-18*T+T*T+72*C-58*EP2)*a**5/120);
+  const y=p.k0*(mArc(phi)-mArc(p.lat0*D2R)+N*t*(a*a/2+(5-T+9*C+4*C*C)*a**4/24+(61-58*T+T*T+600*C-330*EP2)*a**6/720));
+  return {e:p.fe+x,n:p.fn+y};
+}
+function tmInv(p,e,n){
+  const e4=E2*E2,e6=e4*E2,M=mArc(p.lat0*D2R)+(n-p.fn)/p.k0,mu=M/(A_*(1-E2/4-3*e4/64-5*e6/256));
+  const e1=(1-Math.sqrt(1-E2))/(1+Math.sqrt(1-E2));
+  const phi1=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1*e1/16-55*e1**4/32)*Math.sin(4*mu)+(151*e1**3/96)*Math.sin(6*mu)+(1097*e1**4/512)*Math.sin(8*mu);
+  const s=Math.sin(phi1),c=Math.cos(phi1),t=Math.tan(phi1),C1=EP2*c*c,T1=t*t,N1=A_/Math.sqrt(1-E2*s*s),R1=A_*(1-E2)/Math.pow(1-E2*s*s,1.5),D=(e-p.fe)/(N1*p.k0);
+  const phi=phi1-(N1*t/R1)*(D*D/2-(5+3*T1+10*C1-4*C1*C1-9*EP2)*D**4/24+(61+90*T1+298*C1+45*T1*T1-252*EP2-3*C1*C1)*D**6/720);
+  const lam=p.lon0*D2R+(D-(1+2*T1+C1)*D**3/6+(5-2*C1+28*T1-3*C1*C1+8*EP2+24*T1*T1)*D**5/120)/c;
+  return {lat:phi/D2R,lon:lam/D2R};
+}
+const SYS={
+  geo:{name:'Geográficas lat/lon (GPS)',geo:true},
+  utm18:{name:'UTM zona 18N',tm:{lat0:0,lon0:-75,k0:0.9996,fe:500000,fn:0}},
+  utm19:{name:'UTM zona 19N',tm:{lat0:0,lon0:-69,k0:0.9996,fe:500000,fn:0}},
+  bog:{name:'MAGNA-SIRGAS Bogotá (3116)',tm:{lat0:4.596200416666667,lon0:-74.07750791666667,k0:1,fe:1000000,fn:1000000}},
+  ctm12:{name:'Origen Nacional CTM12 (9377)',tm:{lat0:4,lon0:-73,k0:0.9992,fe:5000000,fn:2000000}},
+  local:{name:'Locales de mina (sin conversión)',local:true}
+};
+
+/* ===== Lectura de coordenadas ===== */
+function num(s){return parseFloat(String(s).replace(',','.'));}
+function dms(d,m,s){return num(d)+(m?num(m)/60:0)+(s?num(s)/3600:0);}
+const NUM='(\\d+(?:[.,]\\d+)?)';
+const HEMI_RE=new RegExp('([NSns])\\s*'+NUM+'(?:\\s+'+NUM+')?(?:\\s+'+NUM+')?\\s*[,;]?\\s*([EWOewo])\\s*'+NUM+'(?:\\s+'+NUM+')?(?:\\s+'+NUM+')?\\s*$');
+function parseLine(raw,sys){
+  let line=String(raw).replace(/[°º'’′"”″]/g,' ').replace(/\s+$/,'').trim();
+  if(!line) return null;
+  if(sys==='geo'){
+    const l2=line.replace(/[ \t]+/g,' ');
+    const m=l2.match(HEMI_RE);
+    if(m){
+      let lat=dms(m[2],m[3],m[4]); if(/s/i.test(m[1])) lat=-lat;
+      let lon=dms(m[6],m[7],m[8]); if(/[wo]/i.test(m[5])) lon=-lon;
+      const name=l2.slice(0,m.index).replace(/[\s,;]+$/,'').trim();
+      return {name,lat,lon};
+    }
+  }
+  let l=line;
+  if(/[;\t]/.test(l)) l=l.replace(/(\d),(\d)/g,'$1.$2').replace(/[;\t,]+/g,' ');
+  else l=l.replace(/,/g,' ');
+  const toks=l.split(/\s+/).filter(Boolean);
+  const isNum=t=>/^[-+]?\d+(\.\d+)?$/.test(t);
+  let k=toks.length; while(k>0&&isNum(toks[k-1])) k--;
+  const nt=toks.slice(k); let name=toks.slice(0,k).join(' ');
+  const nums=nt.map(Number);
+  if(nums.length<2) return {error:'sin coordenadas'};
+  if(sys==='geo'){
+    for(let i=0;i<nums.length-1;i++){
+      if(nt[i].includes('.')&&nt[i+1].includes('.')&&Math.abs(nums[i])<=90&&Math.abs(nums[i+1])<=180){
+        const pre=nt.slice(0,i).join(' ');
+        return {name:(name+' '+pre).trim(),lat:nums[i],lon:nums[i+1]};
+      }
+    }
+    if(nums.length===2&&Math.abs(nums[0])<=90&&Math.abs(nums[1])<=180) return {name,lat:nums[0],lon:nums[1]};
+    return {error:'lat/lon no reconocida'};
+  }
+  let e,n,pre=[];
+  const L=nums.length;
+  if(L>=4){e=nums[L-3];n=nums[L-2];pre=nt.slice(0,L-3);}
+  else if(L===3){
+    if(Math.abs(nums[0])<10000&&Math.abs(nums[1])>=1000&&Math.abs(nums[2])>=1000){pre=[nt[0]];e=nums[1];n=nums[2];}
+    else{e=nums[0];n=nums[1];}
+  } else {e=nums[0];n=nums[1];}
+  return {name:(name+' '+pre.join(' ')).trim(),e,n};
+}
+
+/* ===== Geometría ===== */
+function hull(P){
+  const p=P.map(q=>[q.x,q.y]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const u=[];for(const k of p){if(u.length&&u[u.length-1][0]===k[0]&&u[u.length-1][1]===k[1])continue;u.push(k);}
+  if(u.length<3) return u;
+  const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+  const lo=[],up=[];
+  for(const q of u){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],q)<=0)lo.pop();lo.push(q);}
+  for(let i=u.length-1;i>=0;i--){const q=u[i];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],q)<=0)up.pop();up.push(q);}
+  up.pop();lo.pop();return lo.concat(up);
+}
+function segClosest(p,a,b){
+  const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy;
+  let t=L?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L:0;t=Math.max(0,Math.min(1,t));
+  const q=[a[0]+t*dx,a[1]+t*dy];return {d:Math.hypot(p[0]-q[0],p[1]-q[1]),q};
+}
+function inPoly(p,H){let c=false;for(let i=0,j=H.length-1;i<H.length;j=i++){const a=H[i],b=H[j];if(((a[1]>p[1])!==(b[1]>p[1]))&&(p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0]))c=!c;}return c;}
+function closestToBlast(p,H){
+  if(!H.length) return null;
+  if(H.length===1) return {d:Math.hypot(p[0]-H[0][0],p[1]-H[0][1]),q:H[0]};
+  if(H.length>=3&&inPoly(p,H)) return {d:0,q:p};
+  let best=null;
+  const n=H.length===2?1:H.length;
+  for(let i=0;i<n;i++){const r=segClosest(p,H[i],H[(i+1)%H.length]);if(!best||r.d<best.d)best=r;}
+  return best;
+}
+const RUMBOS=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSO','SO','OSO','O','ONO','NO','NNO'];
+function azimuth(from,to){let a=Math.atan2(to[0]-from[0],to[1]-from[1])/D2R;if(a<0)a+=360;return a;}
+function rumbo(a){return RUMBOS[Math.round(a/22.5)%16];}
+</script>
+
+<script>
+/* ===== Estado ===== */
+const ZONE_COLORS=['#e03131','#2f9e44','#e8b100','#7048e8','#0c8599'];
+const REF_COLOR='#1c7ed6',EQ_COLOR='#343a40';
+function radColor(r){const l=(r&&r.label)||'';if(/personal/i.test(l))return '#2f9e44';if(/equipo/i.test(l))return '#e03131';const i=Math.max(0,S.radii.indexOf(r));return ZONE_COLORS[i%ZONE_COLORS.length];}
+const ROLE_LABEL={vol:'Voladura',eq:'Equipo',ref:'Referencia'};
+let S={name:'',inSys:'geo',mapSys:'utm18',importRole:'auto',points:[],radii:[{id:'req',r:200,label:'Equipos'},{id:'rper',r:600,label:'Personal'}],blastR:{},holeNames:false,bg:null,tracks:[],showTracks:true,shape:'pozo',gap:50,histId:null,refR:10};
+let nextId=1;
+const view={cx:0,cy:0,s:1,init:false};
+let addMode=false, selectedId=null;
+try{const sv=JSON.parse(localStorage.getItem('voladura-v1')||'null');if(sv&&sv.points){S=Object.assign(S,sv);if(!S.tracks)S.tracks=[];if(!S.shape)S.shape='pozo';if(!S.blastR)S.blastR={};if(!S.gap)S.gap=50;nextId=Math.max(1,...S.points.map(p=>p.id+1),...S.tracks.map(t=>t.id+1));}}catch(e){}
+let saveWarn='';
+function ensureRids(){S.radii.forEach((r,i)=>{if(!r.id)r.id='r'+i+'_'+Math.random().toString(36).slice(2,7);});if(!S.blastR)S.blastR={};if(S.refR==null)S.refR=10;
+  // nombres por defecto: el menor es Equipos, el siguiente Personal
+  const srt=S.radii.filter(r=>r.r>0).slice().sort((a,b)=>a.r-b.r);
+  if(srt[0]&&!(srt[0].label||'').trim()&&!S.radii.some(r=>/equipo/i.test(r.label||'')))srt[0].label='Equipos';
+  if(srt[1]&&!(srt[1].label||'').trim()&&!S.radii.some(r=>/personal/i.test(r.label||'')))srt[1].label='Personal';}
+function rOf(r,g){const o=S.blastR[g];return o&&o[r.id]!=null?o[r.id]:r.r;}
+let assign=null,selRect=null;
+function save(){const tryS=o=>{try{localStorage.setItem('voladura-v1',JSON.stringify(o));return true;}catch(e){return false;}};
+  saveWarn='';if(tryS(S))return;if(tryS(Object.assign({},S,{bg:null}))){saveWarn='El plano de fondo es muy pesado para guardarse: al recargar la página tendrás que subirlo de nuevo.';return;}
+  tryS(Object.assign({},S,{bg:null,tracks:[]}));saveWarn='Las rutas y el plano son muy pesados para guardarse: al recargar la página tendrás que subirlos de nuevo.';}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtM=d=>Math.round(d).toLocaleString('es-CO')+' m';
+
+function worldOf(p,sys=S.mapSys){
+  const sd=SYS[sys];
+  if(sd.local) return p.le!=null?[p.le,p.ln]:null;
+  if(p.lat==null) return null;
+  const r=tmFwd(sd.tm,p.lat,p.lon);return [r.e,r.n];
+}
+function fromWorld(e,n,sys=S.mapSys){
+  const sd=SYS[sys];
+  if(sd.local) return {le:e,ln:n,lat:null,lon:null};
+  const g=tmInv(sd.tm,e,n);return {lat:g.lat,lon:g.lon,le:null,ln:null};
+}
+/* rutas */
+const trackCache=new Map();
+function trackWorld(t){const key=t.id+'|'+S.mapSys+'|'+t.pts.length;if(trackCache.has(key))return trackCache.get(key);
+  const sd=SYS[S.mapSys];const w=sd.local?null:t.pts.map(([la,lo])=>{const r=tmFwd(sd.tm,la,lo);return [r.e,r.n];});trackCache.set(key,w);return w;}
+function simplify(ll,tol){
+  if(ll.length<3)return ll;const lat0=ll[0][0]*D2R,kx=111320*Math.cos(lat0),ky=110540;
+  const P=ll.map(([a,b])=>[b*kx,a*ky]);const keep=new Uint8Array(P.length);keep[0]=keep[P.length-1]=1;const st=[[0,P.length-1]];
+  while(st.length){const [i,j]=st.pop();let md=0,mi=-1;for(let k=i+1;k<j;k++){const d=segClosest(P[k],P[i],P[j]).d;if(d>md){md=d;mi=k;}}if(md>tol){keep[mi]=1;st.push([i,mi],[mi,j]);}}
+  return ll.filter((_,k)=>keep[k]);}
+function trackLen(ll){let d=0;for(let i=1;i<ll.length;i++){const a=ll[i-1],b=ll[i];const kx=111320*Math.cos(a[0]*D2R);d+=Math.hypot((b[1]-a[1])*kx,(b[0]-a[0])*110540);}return d;}
+function addTrack(name,ll,date){ll=ll.filter(p=>isFinite(p[0])&&isFinite(p[1]));if(ll.length<2)return false;
+  const sp=simplify(ll,1.5).map(([a,b])=>[+a.toFixed(6),+b.toFixed(6)]);
+  S.tracks.push({id:nextId++,name:name||('Ruta '+(S.tracks.length+1)),date:date||'',pts:sp,len:Math.round(trackLen(ll)),on:true});return true;}
+function guessRole(name){
+  if(S.importRole!=='auto') return S.importRole;
+  if(/vol|pozo|barren|hueco|^bl\b|^bl\d|^v\d/i.test(name)) return 'vol';
+  if(/ref|base|caseta|taller|v[ií]a|cruce/i.test(name)) return 'ref';
+  return 'eq';
+}
+function addPoint(o){
+  const p={id:nextId++,name:o.name||('P'+(S.points.length+1)),role:o.role||guessRole(o.name||''),lat:null,lon:null,le:null,ln:null};
+  if(o.lat!=null){p.lat=o.lat;p.lon=o.lon;}
+  else if(o.e!=null){Object.assign(p,fromWorld(o.e,o.n,o.sys));}
+  S.points.push(p);return p;
+}
+
+/* ===== Cálculos ===== */
+function groupBlasts(blast){
+  const groups=new Map();const free=[];
+  blast.forEach(o=>{const g=(o.p.grp||'').trim();if(g){if(!groups.has(g))groups.set(g,[]);groups.get(g).push(o);}else free.push(o);});
+  // agrupación automática por cercanía (enlace simple)
+  const gap=Math.max(1,+S.gap||50),seen=new Array(free.length).fill(false),auto=[];
+  for(let i=0;i<free.length;i++){if(seen[i])continue;const cl=[free[i]];seen[i]=true;
+    for(let a=0;a<cl.length;a++)for(let j=0;j<free.length;j++){if(seen[j])continue;if(Math.hypot(cl[a].w[0]-free[j].w[0],cl[a].w[1]-free[j].w[1])<=gap){seen[j]=true;cl.push(free[j]);}}
+    auto.push(cl);}
+  auto.sort((a,b)=>Math.min(...a.map(o=>o.w[0]))-Math.min(...b.map(o=>o.w[0])));
+  const out=[];groups.forEach((m,name)=>out.push({name,m,manual:true}));
+  let k=1;auto.forEach(m=>{let nm;do{nm='Voladura '+(k++);}while(groups.has(nm));out.push({name:nm,m,manual:false});});
+  out.forEach(g=>{g.H=hull(g.m.map(o=>({x:o.w[0],y:o.w[1]})));g.cen=[g.m.reduce((a,o)=>a+o.w[0],0)/g.m.length,g.m.reduce((a,o)=>a+o.w[1],0)/g.m.length];});
+  return out;
+}
+function compute(){
+  const pts=[],missing=[];
+  for(const p of S.points){const w=worldOf(p);if(w)pts.push({p,w});else missing.push(p);}
+  const blast=pts.filter(o=>o.p.role==='vol');
+  const groups=groupBlasts(blast);
+  const H=hull(blast.map(o=>({x:o.w[0],y:o.w[1]})));
+  let cen=null;
+  if(blast.length){cen=[0,0];blast.forEach(o=>{cen[0]+=o.w[0];cen[1]+=o.w[1];});cen[0]/=blast.length;cen[1]/=blast.length;}
+  ensureRids();
+  const radii=S.radii.filter(r=>r.r>0).sort((a,b)=>a.r-b.r);
+  const rows=pts.filter(o=>o.p.role!=='vol').map(o=>{
+    const dg=[];
+    groups.forEach(g=>{let c;
+      if(S.shape==='pozo'){c=null;g.m.forEach(b=>{const d=Math.hypot(o.w[0]-b.w[0],o.w[1]-b.w[1]);if(!c||d<c.d)c={d,q:b.w};});}
+      else c=closestToBlast(o.w,g.H);
+      if(c)dg.push({...c,g});});
+    if(!dg.length) return {...o,d:null};
+    const best=dg.reduce((a,b)=>b.d<a.d?b:a);
+    const az=azimuth(best.g.cen,o.w);
+    let zone=-1,zg=null,zr=null;
+    for(let k=0;k<radii.length;k++){const hit=dg.filter(x=>x.d<=rOf(radii[k],x.g.name)).sort((a,b)=>a.d-b.d)[0];if(hit){zone=k;zg=hit.g.name;zr=rOf(radii[k],hit.g.name);break;}}
+    return {...o,d:best.d,q:best.q,az,zone,zg,zr,gname:best.g.name};
+  }).sort((a,b)=>(a.d??1e12)-(b.d??1e12));
+  return {pts,missing,blast,groups,H,cen,radii,rows};
+}
+function zoneColor(radii,k){const r=radii[k];return radColor(S.radii.find(x=>x.id===r.id)||r);}
+function statusOf(row,radii,multi){
+  if(row.d==null) return {txt:'Sin voladura',bg:'#eee',fg:'#666'};
+  if(row.zone<0) return {txt:'Fuera',bg:'#e6f4ea',fg:'#2b8a3e'};
+  const c=zoneColor(radii,row.zone),r=radii[row.zone];
+  return {txt:'Dentro '+row.zr+' m'+(r.label?' · '+r.label:'')+(multi&&row.zg?' ('+row.zg+')':''),bg:c+'22',fg:c};
+}
+
+/* ===== Mapa ===== */
+const svg=$('#map');
+function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x)));const m=x/p;return (m<1.5?1:m<3.5?2:m<7.5?5:10)*p;}
+function fit(){
+  const C=compute();const W=svg.clientWidth||600,Hh=svg.clientHeight||400;
+  let xs=[],ys=[];
+  C.pts.forEach(o=>{xs.push(o.w[0]);ys.push(o.w[1]);});
+  if(S.showTracks)S.tracks.filter(t=>t.on).forEach(t=>{const w=trackWorld(t);if(w)w.forEach(q=>{xs.push(q[0]);ys.push(q[1]);});});
+  const maxR=Math.max(0,...C.radii.map(r=>r.r));
+  if(C.blast.length){C.blast.forEach(b=>{xs.push(b.w[0]-maxR,b.w[0]+maxR);ys.push(b.w[1]-maxR,b.w[1]+maxR);});}
+  if(!xs.length&&S.bg&&S.bg.sys===S.mapSys){const c=bgCorners();c.forEach(q=>{xs.push(q[0]);ys.push(q[1]);});}
+  if(!xs.length){view.cx=0;view.cy=0;view.s=0.5;view.init=false;return;}
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const dx=Math.max(x1-x0,60),dy=Math.max(y1-y0,60);
+  const padL=16,padR=Math.min(110,W*0.17),padT=24,padB=44;
+  view.s=Math.min((W-padL-padR)/dx,(Hh-padT-padB)/dy);
+  view.cx=(x0+x1)/2+(padR-padL)/2/view.s;view.cy=(y0+y1)/2-(padT-padB)/2/view.s;view.init=true;
+}
+function bgMatrix(){const b=S.bg;return {ar:b.ar,ai:b.ai,br:b.br,bi:b.bi};}
+function bgCorners(){const b=S.bg;const f=(u,v)=>[b.ar*u+b.ai*v+b.br,b.ai*u-b.ar*v+b.bi];return [f(0,0),f(b.w,0),f(0,b.h),f(b.w,b.h)];}
+let rafPending=false;
+function scheduleRender(){if(!rafPending){rafPending=true;requestAnimationFrame(()=>{rafPending=false;renderMap();});}}
+function renderMap(forExport){
+  const W=svg.clientWidth||600,Hh=svg.clientHeight||400;
+  const C=compute();
+  if(!view.init&&(C.pts.length||S.bg||S.tracks.length)) fit();
+  const {cx,cy,s}=view;
+  const X=e=>(e-cx)*s+W/2, Y=n=>Hh/2-(n-cy)*s;
+  let o=`<rect x="0" y="0" width="${W}" height="${Hh}" fill="#fbfaf6"/>`;
+  // fondo
+  if(S.bg&&S.bg.sys===S.mapSys){
+    const b=S.bg;
+    o+=`<image href="${b.src}" width="${b.w}" height="${b.h}" opacity="${b.op}" preserveAspectRatio="none" transform="matrix(${s*b.ar},${-s*b.ai},${s*b.ai},${s*b.ar},${s*(b.br-cx)+W/2},${Hh/2-s*(b.bi-cy)})"/>`;
+  }
+  // cuadrícula
+  const step=niceStep(110/s);
+  const e0=cx-W/2/s,e1=cx+W/2/s,n0=cy-Hh/2/s,n1=cy+Hh/2/s;
+  let g='',gl='';
+  if(isFinite(step)&&step>0&&(e1-e0)/step<200){
+    for(let e=Math.ceil(e0/step)*step;e<=e1;e+=step){const x=X(e);g+=`M${x.toFixed(1)} 0V${Hh}`;gl+=`<text x="${x+3}" y="12">${Math.round(e)}</text>`;}
+    for(let n=Math.ceil(n0/step)*step;n<=n1;n+=step){const y=Y(n);g+=`M0 ${y.toFixed(1)}H${W}`;gl+=`<text x="3" y="${y-3}">${Math.round(n)}</text>`;}
+  }
+  o+=`<path d="${g}" stroke="#d9d4c8" stroke-width="0.7" fill="none"/>`;
+  o+=`<g font-family="IBM Plex Mono,monospace" font-size="9.5" fill="#9a958a">${gl}</g>`;
+  // zonas
+  let defs='';
+  if(C.blast.length){
+    const gs=C.groups.map(g=>({g,H:g.H.map(h=>[X(h[0]),Y(h[1])]),P:g.m.map(o=>[X(o.w[0]),Y(o.w[1])])}));
+    const pathOf=H=>'M'+H.map(h=>h[0].toFixed(1)+' '+h[1].toFixed(1)).join('L')+(H.length>=3?'Z':'');
+    const shapes=(r,delta,col)=>gs.map(x=>{const w=2*rOf(r,x.g.name)*s+delta;if(w<=0)return '';
+      if(S.shape==='pozo') return x.P.map(p=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(w/2).toFixed(1)}" fill="${col}"/>`).join('');
+      return x.H.length===1?`<circle cx="${x.H[0][0]}" cy="${x.H[0][1]}" r="${w/2}" fill="${col}"/>`:`<path d="${pathOf(x.H)}" fill="${x.H.length>=3?col:'none'}" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;}).join('');
+    C.radii.slice().reverse().forEach(r=>{
+      const idx=C.radii.indexOf(r);const col=zoneColor(C.radii,idx);const id='zm'+idx;
+      defs+=`<mask id="${id}" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000">${shapes(r,2.5,'#fff')}${shapes(r,-2.5,'#000')}</mask>`;
+      o+=`<g opacity="0.1">${shapes(r,0,col)}</g>`;
+      o+=`<rect x="0" y="0" width="${W}" height="${Hh}" fill="${col}" mask="url(#${id})"/>`;
+      // etiqueta: una por valor distinto, sobre la voladura más alta con ese valor
+      const byVal=new Map();
+      gs.forEach(x=>{const v=rOf(r,x.g.name);const tp=x.P.reduce((a,b)=>b[1]<a[1]?b:a,x.P[0]);const ly=tp[1]-v*s-4;const cur=byVal.get(v);if(!cur||ly<cur.ly)byVal.set(v,{x:tp[0],ly});});
+      let lastLy=null;[...byVal.entries()].sort((a,b)=>a[1].ly-b[1].ly).forEach(([v,L])=>{if(lastLy!=null&&L.ly-lastLy<13)L.ly=lastLy+13;lastLy=L.ly;});
+      byVal.forEach((L,v)=>{if(L.ly>14) o+=`<text x="${L.x}" y="${L.ly}" text-anchor="middle" font-size="11" font-weight="600" fill="${col}" paint-order="stroke" stroke="#fff" stroke-width="3">${v} m${r.label?' · '+esc(r.label):''}</text>`;});
+    });
+    gs.forEach(x=>{if(x.H.length>=2) o+=`<path d="${pathOf(x.H)}" fill="#d9480f" fill-opacity="0.15" stroke="#d9480f" stroke-width="1.5"/>`;});
+  }
+  // rutas (croquis)
+  if(S.showTracks){let tp='';
+    S.tracks.filter(t=>t.on).forEach(t=>{const w=trackWorld(t);if(!w)return;let d='',lx=null,ly=null;
+      w.forEach((q,i)=>{const x=X(q[0]),y=Y(q[1]);if(i&&i<w.length-1&&lx!==null&&Math.abs(x-lx)<1.2&&Math.abs(y-ly)<1.2)return;d+=(d?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);lx=x;ly=y;});
+      tp+=`<path d="${d}"/>`;});
+    if(tp)o+=`<g fill="none" stroke-linejoin="round" stroke-linecap="round"><g stroke="#fff" stroke-width="4.5" opacity="0.8">${tp}</g><g stroke="#4a3f35" stroke-width="2">${tp}</g></g>`;}
+  // líneas de distancia
+  C.rows.forEach(rw=>{
+    if(rw.d==null||rw.p.role!=='eq'||rw.d<0.5) return;
+    const a=[X(rw.q[0]),Y(rw.q[1])],b=[X(rw.w[0]),Y(rw.w[1])];
+    o+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#1d232a" stroke-width="1.1" stroke-dasharray="5 4" opacity="0.7"/>`;
+    const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+    if(Math.hypot(b[0]-a[0],b[1]-a[1])>50) o+=`<text x="${mx}" y="${my-4}" text-anchor="middle" font-size="11" font-family="IBM Plex Mono,monospace" font-weight="600" fill="#1d232a" paint-order="stroke" stroke="#fff" stroke-width="3">${fmtM(rw.d)}</text>`;
+  });
+  // puntos
+  const hr=C.blast.length>40?2.5:3.5;
+  C.blast.forEach(b=>{const x=X(b.w[0]),y=Y(b.w[1]);o+=`<circle cx="${x}" cy="${y}" r="${hr}" fill="#d9480f" stroke="#fff" stroke-width="1"/>`;if(S.holeNames)o+=`<text x="${x+5}" y="${y-4}" font-size="9.5" fill="#a33a0b" paint-order="stroke" stroke="#fff" stroke-width="2.5">${esc(b.p.name)}</text>`;});
+  if(C.groups.length>1||(C.groups[0]&&C.groups[0].manual)) C.groups.forEach(g=>{const tp=g.m.reduce((a,o)=>o.w[1]>a.w[1]?o:a,g.m[0]);
+    o+=`<text x="${X(g.cen[0])}" y="${Y(tp.w[1])-8}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#a33a0b" paint-order="stroke" stroke="#fff" stroke-width="3.5">${esc(g.name)}</text>`;});
+  C.pts.filter(q=>q.p.role!=='vol').forEach(q=>{
+    const x=X(q.w[0]),y=Y(q.w[1]),sel=q.p.id===selectedId;
+    if(q.p.role==='eq') o+=`<rect x="${x-6}" y="${y-6}" width="12" height="12" rx="2" fill="${EQ_COLOR}" stroke="${sel?'#ffd43b':'#fff'}" stroke-width="${sel?3:1.5}"/>`;
+    else{const rr=S.refR>0?Math.max(S.refR*s,7):0;if(rr)o+=`<circle cx="${x}" cy="${y}" r="${rr}" fill="${REF_COLOR}" fill-opacity="0.18" stroke="${REF_COLOR}" stroke-width="1.6"/>`;o+=`<circle cx="${x}" cy="${y}" r="4.5" fill="${REF_COLOR}" stroke="${sel?'#ffd43b':'#fff'}" stroke-width="${sel?3:1.5}"/>`;}
+    o+=`<text x="${x+(q.p.role==='ref'?(S.refR>0?Math.max(S.refR*s,7):5)+3:9)}" y="${y+4}" font-size="12" font-weight="600" fill="${q.p.role==='ref'?'#1864ab':'#1d232a'}" paint-order="stroke" stroke="#fff" stroke-width="3.5">${esc(q.p.name)}</text>`;
+  });
+  // overlay: escala, norte, título
+  const sb=niceStep(W/s/5),sbp=sb*s;
+  o+=`<g transform="translate(14,${Hh-18})"><rect x="-6" y="-20" width="${sbp+60}" height="30" rx="5" fill="#fff" opacity="0.85"/><path d="M0 0H${sbp}M0 -5V0M${sbp} -5V0" stroke="#1d232a" stroke-width="2" fill="none"/><text x="${sbp+6}" y="3" font-size="11" font-family="IBM Plex Mono,monospace" fill="#1d232a">${sb>=1000?sb/1000+' km':Math.round(sb)+' m'}</text></g>`;
+  o+=`<g transform="translate(${W-26},30)"><circle r="17" fill="#fff" opacity="0.85"/><path d="M0 -12L6 6L0 2L-6 6Z" fill="#1d232a"/><text y="-15" text-anchor="middle" font-size="10" font-weight="700" fill="#1d232a" dy="-1">N</text></g>`;
+  if(forExport){
+    const t=(S.name||'Voladura')+' · '+new Date().toLocaleDateString('es-CO')+' · '+SYS[S.mapSys].name;
+    const tw=Math.min(W-40,t.length*7.2+20);o+=`<g><rect x="${W-tw-8}" y="${Hh-34}" width="${tw}" height="26" rx="5" fill="#1d232a" opacity="0.9"/><text x="${W-tw+2}" y="${Hh-16}" font-size="12.5" font-weight="600" fill="#fff">${esc(t)}</text></g>`;
+  }
+  if(C.pts.length&&!C.blast.length&&!forExport){
+    o+=`<g><rect x="${W/2-165}" y="44" width="330" height="44" rx="8" fill="#1d232a" opacity="0.92"/><text x="${W/2}" y="62" text-anchor="middle" font-size="12.5" font-weight="600" fill="#fff">Ningún punto está marcado como voladura</text><text x="${W/2}" y="79" text-anchor="middle" font-size="11.5" fill="#ffc9a8">Toca un punto y elige “Voladura” para ver los radios</text></g>`;}
+  if(!C.pts.length&&!S.bg&&!S.tracks.length){
+    o+=`<text x="${W/2}" y="${Hh/2}" text-anchor="middle" font-size="14" fill="#8a8578">Carga puntos o toca “Ejemplo” para ver cómo funciona</text>`;
+  }
+  if(selRect&&!forExport){const [a,b]=selRect;o+=`<rect x="${Math.min(a[0],b[0])}" y="${Math.min(a[1],b[1])}" width="${Math.abs(b[0]-a[0])}" height="${Math.abs(b[1]-a[1])}" fill="#1c64c4" fill-opacity="0.12" stroke="#1c64c4" stroke-width="1.5" stroke-dasharray="6 4"/>`;}
+  const html=`<defs>${defs}</defs>`+o;
+  if(forExport) return {html,W,H:Hh};
+  svg.setAttribute('font-family',"IBM Plex Sans,system-ui,sans-serif");
+  svg.innerHTML=html;
+}
+
+/* pan / zoom / toque */
+const ptrs=new Map();let gesture=null;
+function zoomAt(sx,sy,f){const W=svg.clientWidth,Hh=svg.clientHeight;const E=view.cx+(sx-W/2)/view.s,N=view.cy-(sy-Hh/2)/view.s;view.s=Math.min(Math.max(view.s*f,0.0005),80);view.cx=E-(sx-W/2)/view.s;view.cy=N+(sy-Hh/2)/view.s;view.init=true;scheduleRender();}
+function local(ev){const r=svg.getBoundingClientRect();return [ev.clientX-r.left,ev.clientY-r.top];}
+svg.addEventListener('pointerdown',ev=>{svg.setPointerCapture(ev.pointerId);ptrs.set(ev.pointerId,local(ev));
+  if(ptrs.size===1) gesture={start:local(ev),t:Date.now(),moved:false};
+  else if(gesture) gesture.moved=true;});
+svg.addEventListener('pointermove',ev=>{
+  if(!ptrs.has(ev.pointerId))return;const prev=ptrs.get(ev.pointerId),cur=local(ev);
+  if(ptrs.size===1){const dx=cur[0]-prev[0],dy=cur[1]-prev[1];
+    if(gesture&&Math.hypot(cur[0]-gesture.start[0],cur[1]-gesture.start[1])>6)gesture.moved=true;
+    if(gesture&&gesture.moved){
+      if(assign&&!gesture.multi){selRect=[gesture.start,cur];scheduleRender();}
+      else{view.cx-=dx/view.s;view.cy+=dy/view.s;view.init=true;scheduleRender();}}}
+  else if(ptrs.size===2){if(gesture)gesture.multi=true;if(selRect){selRect=null;}const ids=[...ptrs.keys()];const other=ptrs.get(ids.find(i=>i!==ev.pointerId));
+    const d0=Math.hypot(prev[0]-other[0],prev[1]-other[1]),d1=Math.hypot(cur[0]-other[0],cur[1]-other[1]);
+    const m0=[(prev[0]+other[0])/2,(prev[1]+other[1])/2],m1=[(cur[0]+other[0])/2,(cur[1]+other[1])/2];
+    view.cx-=(m1[0]-m0[0])/view.s;view.cy+=(m1[1]-m0[1])/view.s;if(d0>0)zoomAt(m1[0],m1[1],d1/d0);}
+  ptrs.set(ev.pointerId,cur);});
+function endPtr(ev){if(!ptrs.has(ev.pointerId))return;ptrs.delete(ev.pointerId);
+  if(ptrs.size===0&&selRect&&assign){assignRect(selRect);selRect=null;gesture=null;return;}
+  if(ptrs.size===0&&gesture&&!gesture.moved&&Date.now()-gesture.t<600) onTap(local(ev));
+  if(ptrs.size===0)gesture=null;}
+svg.addEventListener('pointerup',endPtr);svg.addEventListener('pointercancel',ev=>{ptrs.delete(ev.pointerId);gesture=null;});
+svg.addEventListener('wheel',ev=>{ev.preventDefault();const [x,y]=local(ev);zoomAt(x,y,Math.exp(-ev.deltaY*0.0015));},{passive:false});
+svg.addEventListener('dblclick',ev=>{const [x,y]=local(ev);zoomAt(x,y,2);});
+
+function screenOf(w){const W=svg.clientWidth,Hh=svg.clientHeight;return [(w[0]-view.cx)*view.s+W/2,Hh/2-(w[1]-view.cy)*view.s];}
+function assignRect([a,b]){
+  const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]);let n=0;
+  compute().pts.forEach(q=>{if(q.p.role!=='vol')return;const [x,y]=screenOf(q.w);if(x>=x0&&x<=x1&&y>=y0&&y<=y1){q.p.grp=assign.name;n++;}});
+  assignMsg(n?`✓ ${n} pozo(s) asignados a ${assign.name}`:'Ningún pozo de voladura dentro del recuadro');refresh();
+}
+function assignMsg(t){const m=$('#assignMsg');if(m)m.textContent=t;}
+function snapGroups(){return S.points.map(p=>[p.id,p.role,p.grp||'']);}
+function setAssign(name,snap){
+  assign=name?{name,snap:snap||(assign&&assign.snap)||snapGroups()}:null;selRect=null;
+  const bar=$('#assignBar');
+  if(assign){bar.style.display='flex';bar.innerHTML=`<div style="flex:1;min-width:0"><b>Asignando a “${esc(name)}”</b><div class="hint" style="color:#cfe0f7" id="assignMsg">Toca cada pozo o arrastra un recuadro sobre varios. Para mover el mapa usa dos dedos.</div></div><button id="assignCancel" style="background:transparent;color:#fff;border-color:#ffffff99">Cancelar</button><button id="assignDone" class="primary" style="background:#fff;color:#1c64c4;border-color:#fff">Listo</button>`;
+    $('#assignDone').onclick=()=>setAssign(null);
+    $('#assignCancel').onclick=()=>{const m=new Map(assign.snap.map(x=>[x[0],x]));S.points.forEach(p=>{const x=m.get(p.id);if(x){p.role=x[1];p.grp=x[2];}});setAssign(null);refresh();$('#importMsg').innerHTML='Asignación cancelada: los pozos quedaron como estaban.';};
+    if(addMode)$('#btnTapAdd').click();}
+  else{bar.style.display='none';bar.innerHTML='';}
+  svg.classList.toggle('adding',!!assign);renderMap();
+}
+function onTap([sx,sy]){
+  const W=svg.clientWidth,Hh=svg.clientHeight;
+  const E=view.cx+(sx-W/2)/view.s,N=view.cy-(sy-Hh/2)/view.s;
+  if(assign){let best=null;compute().pts.forEach(q=>{const [x,y]=screenOf(q.w);const d=Math.hypot(x-sx,y-sy);if(d<18&&(!best||d<best.d))best={d,q};});
+    if(best){best.q.p.role='vol';best.q.p.grp=assign.name;assignMsg(`✓ ${best.q.p.name} → ${assign.name}`);refresh();}
+    return;}
+  if(addMode){
+    if(!view.init){view.cx=E;view.cy=N;view.init=true;}
+    openPointDialog({e:E,n:N,sys:S.mapSys});return;
+  }
+  const C=compute();let best=null;
+  C.pts.forEach(q=>{const x=(q.w[0]-view.cx)*view.s+W/2,y=Hh/2-(q.w[1]-view.cy)*view.s;const d=Math.hypot(x-sx,y-sy);if(d<16&&(!best||d<best.d))best={d,q};});
+  if(best){selectedId=best.q.p.id;const r=C.rows.find(r=>r.p.id===selectedId);
+    let t=`<b>${esc(best.q.p.name)}</b> · <span id="selRole">${ROLE_LABEL[best.q.p.role]}</span> · <span class="mono">E ${best.q.w[0].toFixed(1)} N ${best.q.w[1].toFixed(1)}</span>`;
+    if(best.q.p.lat!=null) t+=` · <span class="mono">${best.q.p.lat.toFixed(6)}, ${best.q.p.lon.toFixed(6)}</span>`;
+    if(r&&r.d!=null) t+=` · <b>${fmtM(r.d)}</b> al ${rumbo(r.az)} de la voladura`;
+    t+=`<div class="row" style="margin-top:6px;gap:6px">${Object.entries(ROLE_LABEL).map(([k,l])=>`<button data-setrole="${k}" class="${best.q.p.role===k?'on':''}">${l}</button>`).join('')}</div>`;
+    if(best.q.p.role==='vol') t+=`<div class="row" style="margin-top:6px;gap:6px;flex-wrap:nowrap"><span class="hint" style="white-space:nowrap">Pertenece a:</span>${grpSelect(best.q.p,'data-setgrp')}</div>`;
+    $('#mapMsg').innerHTML=t;}
+  else{selectedId=null;$('#mapMsg').innerHTML=`<span class="mono">E ${E.toFixed(1)} · N ${N.toFixed(1)}</span>`;}
+  renderMap();
+}
+
+function grpSelect(p,attr){
+  const C=compute();const names=[...new Set(C.groups.map(g=>g.name))];const cur=(C.groups.find(g=>g.m.some(o=>o.p.id===p.id))||{}).name;
+  return `<select ${attr}="${p.id}" style="font-size:14px;padding:5px 6px"><option value="">${p.grp?'(automática)':'(automática: '+esc(cur||'—')+')'}</option>${names.map(n=>`<option value="${esc(n)}"${p.grp===n?' selected':''}>${esc(n)}</option>`).join('')}<option value="__new">＋ Otra voladura…</option></select>`;}
+function askNewGroup(cb){
+  openModal(`<h3>Otra voladura</h3><div class="stack"><label class="f">Nombre<input type="text" id="ngName" placeholder="Ej. 1203"></label><div class="row" style="justify-content:flex-end"><button id="ngC" class="ghost">Cancelar</button><button id="ngOk" class="primary">Aceptar</button></div></div>`);
+  setTimeout(()=>{const e=$('#ngName');if(e)e.focus();},50);$('#ngC').onclick=()=>{closeModal();cb(null);};
+  $('#ngOk').onclick=()=>{const v=$('#ngName').value.trim();if(!v)return;closeModal();cb(v);};
+}
+$('#mapMsg').addEventListener('change',ev=>{const t=ev.target;if(t.dataset.setgrp==null)return;const p=S.points.find(p=>p.id===+t.dataset.setgrp);if(!p)return;
+  if(t.value==='__new'){askNewGroup(v=>{if(v){p.grp=v;refresh();}});return;}p.grp=t.value;refresh();});
+$('#mapMsg').addEventListener('click',ev=>{const b=ev.target.closest('[data-setrole]');if(!b)return;const p=S.points.find(p=>p.id===selectedId);if(!p)return;p.role=b.dataset.setrole;
+  $('#mapMsg').querySelectorAll('[data-setrole]').forEach(x=>x.classList.toggle('on',x===b));const sr=$('#selRole');if(sr)sr.textContent=ROLE_LABEL[p.role];save();renderPoints();renderBlasts();renderTable();renderMap();});
+/* ===== Paneles ===== */
+function renderPoints(){
+  const n=S.points.length,v=S.points.filter(p=>p.role==='vol').length,e=S.points.filter(p=>p.role==='eq').length;
+  $('#ptsSummary').textContent=n?`Puntos cargados (${n}): ${v} de voladura, ${e} equipos${n-v-e?', '+(n-v-e)+' referencia':''} — editar`:'Puntos cargados (0)';
+  if(!n){$('#ptsList').innerHTML='<div class="empty">Sin puntos todavía.</div>';return;}
+  let h='<div class="row" style="margin:8px 0;gap:6px"><span class="hint">Cambiar todos a:</span><button data-all="vol">Voladura</button><button data-all="eq">Equipo</button></div><table class="pts"><tbody>';
+  S.points.forEach(p=>{
+    const w=worldOf(p);
+    h+=`<tr><td><input type="text" value="${esc(p.name)}" data-id="${p.id}" data-k="name"></td><td style="width:118px"><select data-id="${p.id}" data-k="role">${Object.entries(ROLE_LABEL).map(([k,l])=>`<option value="${k}"${p.role===k?' selected':''}>${l}</option>`).join('')}</select>${p.role==='vol'?`<div style="margin-top:4px">${grpSelect(p,'data-pgrp')}</div>`:''}</td><td style="width:34px"><button class="ghost" data-del="${p.id}" title="Eliminar">✕</button></td></tr>`;
+    if(!w) h+=`<tr><td colspan="3" class="hint err">Este punto no se puede ver en ${esc(SYS[S.mapSys].name)}.</td></tr>`;
+  });
+  $('#ptsList').innerHTML=h+'</tbody></table>';
+}
+$('#ptsList').addEventListener('change',ev=>{const t=ev.target;
+  if(t.dataset.pgrp!=null){const p=S.points.find(p=>p.id===+t.dataset.pgrp);if(!p)return;if(t.value==='__new'){askNewGroup(v=>{if(v){p.grp=v;refresh();}else refresh();});return;}p.grp=t.value;refresh();return;}
+  const id=+t.dataset.id;const p=S.points.find(p=>p.id===id);if(!p)return;p[t.dataset.k]=t.value;refresh();});
+$('#ptsList').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.del){S.points=S.points.filter(p=>p.id!==+b.dataset.del);refresh();}
+  if(b.dataset.all){S.points.forEach(p=>p.role=b.dataset.all);refresh();}});
+
+function renderBlasts(){
+  const C=compute();
+  if(!C.groups.length){$('#blastList').innerHTML='';return;}
+  let h=`<div class="stack" style="gap:6px;border:1px solid var(--line);border-radius:10px;padding:10px"><b style="font-size:13px">Voladuras (${C.groups.length})</b>`;
+  const rads=S.radii.filter(r=>r.r>0);
+  C.groups.forEach((g,i)=>{
+    h+=`<div style="border-top:1px solid #f0ede6;padding-top:8px;display:grid;gap:6px"><div class="row" style="flex-wrap:nowrap;gap:8px"><span style="width:10px;height:10px;border-radius:50%;background:#d9480f;flex:none"></span><input type="text" value="${esc(g.name)}" data-gi="${i}" aria-label="Nombre de la voladura" style="font-size:15px;padding:6px 8px;font-weight:600"><span class="hint" style="white-space:nowrap">${g.m.length} pozo${g.m.length>1?'s':''}${g.manual?'':' · auto'}</span></div>
+      <div class="row" style="gap:6px 12px">${rads.map(r=>{const v=rOf(r,g.name),ov=v!==r.r;const ci=S.radii.indexOf(r);
+        return `<label class="row" style="gap:5px;flex-wrap:nowrap;font-size:13px;color:var(--muted)"><span class="swatch" style="width:12px;height:12px;background:${radColor(r)}"></span>${esc(r.label||'Radio')}<input type="number" inputmode="numeric" min="0" step="50" value="${v}" data-gr="${i}" data-rid="${r.id}" style="width:78px;font-size:14px;padding:5px 6px;${ov?'border-color:#1c64c4;font-weight:600':''}">m</label>`;}).join('')}</div>
+      <div class="row" style="gap:6px"><button data-asg="${i}" style="font-size:13px;padding:6px 10px">✋ Asignar pozos a esta</button></div></div>`;});
+  h+=`<div class="row" style="gap:6px;border-top:1px solid #f0ede6;padding-top:8px"><button id="asgNew" style="font-size:13px;padding:6px 10px">＋ Separar pozos en otra voladura</button></div>
+    <div class="row" style="gap:6px"><span class="hint">Agrupar sola los pozos a menos de</span><input type="number" id="gapIn" inputmode="numeric" min="5" step="5" value="${S.gap}" style="width:76px;font-size:14px;padding:5px 6px"><span class="hint">m.</span></div>
+    <p class="hint">Cámbiale el nombre a cada una (ej. 1200, 1201) y ajusta su radio si es distinto (azul = cambiado). Si dos voladuras quedaron juntas, usa “Asignar pozos” y toca o encierra los pozos de cada una.</p></div>`;
+  $('#blastList').innerHTML=h;
+  $('#blastList').querySelectorAll('[data-gi]').forEach(inp=>inp.onchange=()=>{const g=C.groups[+inp.dataset.gi];const nm=inp.value.trim();if(!nm){inp.value=g.name;return;}
+    if(S.blastR[g.name]&&nm!==g.name){S.blastR[nm]=Object.assign({},S.blastR[g.name],S.blastR[nm]||{});delete S.blastR[g.name];}
+    g.m.forEach(o=>{o.p.grp=nm;});if(assign&&assign.name===g.name)setAssign(nm,assign.snap);refresh();});
+  $('#blastList').querySelectorAll('[data-gr]').forEach(inp=>inp.onchange=()=>{const g=C.groups[+inp.dataset.gr];const r=S.radii.find(x=>x.id===inp.dataset.rid);if(!g||!r)return;
+    const v=Math.max(0,+inp.value||0);
+    if(!g.manual)g.m.forEach(o=>{o.p.grp=g.name;});
+    S.blastR[g.name]=S.blastR[g.name]||{};if(v===r.r)delete S.blastR[g.name][r.id];else S.blastR[g.name][r.id]=v;refresh();});
+  $('#blastList').querySelectorAll('[data-asg]').forEach(b=>b.onclick=()=>{const sn=snapGroups();const g=C.groups[+b.dataset.asg];if(!g.manual)g.m.forEach(o=>{o.p.grp=g.name;});save();setAssign(g.name,sn);document.getElementById('mapCard').scrollIntoView({behavior:'smooth',block:'start'});});
+  $('#asgNew').onclick=()=>askNewGroup(v=>{if(!v)return;const sn=snapGroups();C.groups.forEach(g=>{if(!g.manual)g.m.forEach(o=>{o.p.grp=g.name;});});save();setAssign(v,sn);document.getElementById('mapCard').scrollIntoView({behavior:'smooth',block:'start'});});
+  $('#gapIn').onchange=e=>{S.gap=Math.max(5,+e.target.value||50);refresh();};
+}
+function renderShape(){
+  $('#shPozo').classList.toggle('on',S.shape==='pozo');$('#shCont').classList.toggle('on',S.shape!=='pozo');
+  $('#shHint').textContent=S.shape==='pozo'?'El radio se mide desde cada pozo y se unen los círculos: da la misma forma que el plano de ingeniería.':'El radio se mide desde el contorno exterior de cada voladura: más redondeado y un poco más grande (más conservador).';
+}
+function renderTracks(){
+  const n=S.tracks.length;$('#trkSummary').textContent=`Rutas del croquis (${n})`+(n?' — mostrar / ocultar':'');
+  if(!n){$('#trkList').innerHTML='<p class="hint" style="padding:6px 0">Sube el .gpx del Garmin con tus recorridos (tracks) y aparecerán como líneas en el mapa.</p>';return;}
+  let h='<div class="row" style="margin:8px 0;gap:6px"><button data-tall="1">Mostrar todas</button><button data-tall="0">Ocultar todas</button><button class="ghost" data-tdelall="1">Borrar rutas</button></div><table class="pts"><tbody>';
+  S.tracks.forEach(t=>{h+=`<tr><td style="width:30px"><input type="checkbox" data-tid="${t.id}" ${t.on?'checked':''} style="width:20px;height:20px"></td><td>${esc(t.name)}<div class="hint">${t.date?esc(t.date)+' · ':''}${(t.len/1000).toFixed(2)} km</div></td><td style="width:34px"><button class="ghost" data-tdel="${t.id}">✕</button></td></tr>`;});
+  $('#trkList').innerHTML=h+'</tbody></table>'+(S.mapSys==='local'?'<p class="hint err">Las rutas no se ven con coordenadas locales de mina.</p>':'');
+}
+$('#trkList').addEventListener('change',ev=>{const t=S.tracks.find(t=>t.id===+ev.target.dataset.tid);if(t){t.on=ev.target.checked;save();renderMap();}});
+$('#trkList').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.tdel){S.tracks=S.tracks.filter(t=>t.id!==+b.dataset.tdel);}
+  if(b.dataset.tall!=null){S.tracks.forEach(t=>t.on=b.dataset.tall==='1');}
+  if(b.dataset.tdelall){S.tracks=[];}
+  refresh();});
+function renderRadii(){
+  ensureRids();
+  $('#cfgSum').textContent=S.radii.filter(r=>r.r>0).map(r=>(r.label||'Radio')+' '+r.r).join(' · ')+(S.refR>0?' · Ref '+S.refR:'');
+  $('#refRIn').value=S.refR;$('#lgRef').textContent=S.refR>0?'radio '+S.refR+' m':'sin radio';
+  $('#radii').innerHTML=S.radii.map((r,i)=>`<div class="radius-row"><div class="swatch" style="background:${radColor(r)}"></div><input type="number" inputmode="numeric" min="0" step="10" value="${r.r}" data-i="${i}" data-k="r" aria-label="Radio en metros"><input type="text" value="${esc(r.label)}" placeholder="Nombre (ej. Equipos)" data-i="${i}" data-k="label"><button class="ghost" data-rdel="${i}">✕</button></div>`).join('')||'<div class="hint">Sin radios.</div>';
+}
+$('#radii').addEventListener('input',ev=>{const t=ev.target;const r=S.radii[+t.dataset.i];if(!r)return;r[t.dataset.k]=t.dataset.k==='r'?(+t.value||0):t.value;save();renderMap();renderTable();});
+$('#radii').addEventListener('change',()=>{save();renderRadii();renderBlasts();renderMap();});
+$('#radii').addEventListener('click',ev=>{const b=ev.target.closest('[data-rdel]');if(!b)return;S.radii.splice(+b.dataset.rdel,1);refresh();});
+$('#refRIn').onchange=e=>{S.refR=Math.max(0,+e.target.value||0);refresh();};
+$('#btnAddR').onclick=()=>{const m=Math.max(0,...S.radii.map(r=>r.r));S.radii.push({id:'r'+Date.now(),r:m?m+200:300,label:''});refresh();};
+
+function renderTable(){
+  const C=compute();
+  if(!C.rows.length){$('#distTable').innerHTML=`<div class="empty">${C.blast.length?'Agrega puntos de equipos para ver distancias.':'Marca al menos un punto como “Voladura”.'}</div>`;return;}
+  const multi=C.groups.length>1;
+  let h='<table><thead><tr><th>Punto</th><th style="text-align:right">Distancia</th><th>Rumbo</th><th>Estado</th></tr></thead><tbody>';
+  C.rows.forEach(r=>{const st=statusOf(r,C.radii,multi);
+    h+=`<tr><td>${esc(r.p.name)}${r.p.role==='ref'?' <span class="hint">(ref)</span>':''}${multi&&r.gname?`<div class="hint">→ ${esc(r.gname)}</div>`:''}</td><td class="num">${r.d==null?'—':fmtM(r.d)}</td><td class="mono" style="white-space:nowrap">${r.d==null?'':rumbo(r.az)+' '+Math.round(r.az)+'°'}</td><td><span class="badge" style="background:${st.bg};color:${st.fg}">${esc(st.txt)}</span></td></tr>`;});
+  h+='</tbody></table>';
+  if(C.missing.length) h+=`<p class="hint err" style="margin-top:6px">${C.missing.length} punto(s) no se pueden mostrar en este sistema de coordenadas.</p>`;
+  $('#distTable').innerHTML=h;
+}
+function refresh(){save();renderPoints();renderBlasts();renderShape();renderTracks();renderRadii();renderTable();renderMap();}
+
+/* ===== Diálogos ===== */
+function openModal(html){$('#sheet').innerHTML=html;$('#modal').classList.add('open');}
+function closeModal(){$('#modal').classList.remove('open');$('#sheet').innerHTML='';}
+$('#modal').addEventListener('click',ev=>{if(ev.target.id==='modal')closeModal();});
+function sysOptions(sel,incGeo=true){return Object.entries(SYS).filter(([k])=>incGeo||k!=='geo').map(([k,v])=>`<option value="${k}"${k===sel?' selected':''}>${v.name}</option>`).join('');}
+function roleOptions(sel,incAuto){return (incAuto?'<option value="auto">Detectar por nombre</option>':'')+Object.entries(ROLE_LABEL).map(([k,l])=>`<option value="${k}"${k===sel?' selected':''}>${l}</option>`).join('');}
+function exampleFor(sys){return {geo:'Pala 01; N9 35.512 W73 36.204\nCamión 112; 9.5921, -73.6048',utm18:'Pala 01  653880  1061620\nCamión 112  653450  1061590',utm19:'Pala 01  1000  2000',bog:'Pala 01  1052400  1553400',ctm12:'Pala 01  4934200  2618900',local:'Pala 01  5230  8410'}[sys]||'';}
+
+$('#btnPaste').onclick=()=>{
+  openModal(`<h3>Pegar puntos</h3><div class="stack">
+    <div class="row" style="flex-wrap:nowrap"><label class="f" style="flex:1">Coordenadas en<select id="pSys">${sysOptions(S.inSys)}</select></label><label class="f" style="flex:1">Importar como<select id="pRole">${roleOptions(S.importRole,true)}</select></label></div>
+    <textarea id="pTxt" rows="9" placeholder="${esc(exampleFor(S.inSys))}"></textarea>
+    <p class="hint">Un punto por línea: nombre y coordenadas. Separadores: espacio, coma, punto y coma o tabulación (se puede pegar desde Excel). Lat/lon en decimales o como el Garmin (N9 35.512 W73 36.204). Planas: Este y luego Norte.</p>
+    <div id="pMsg" class="hint"></div>
+    <div class="row" style="justify-content:flex-end"><button id="pCancel" class="ghost">Cancelar</button><button id="pOk" class="primary">Agregar</button></div></div>`);
+  $('#pSys').onchange=e=>{$('#pTxt').placeholder=exampleFor(e.target.value);};
+  $('#pCancel').onclick=closeModal;
+  $('#pOk').onclick=()=>{S.inSys=$('#pSys').value;S.importRole=$('#pRole').value;const r=importText($('#pTxt').value,S.inSys);
+    if(!r.ok){$('#pMsg').innerHTML=`<span class="err">No se reconoció ningún punto. Revisa el sistema de coordenadas y el formato.</span>`;return;}
+    closeModal();afterImport(r);};
+};
+function importText(txt,sys){
+  let ok=0,bad=0,warn=0;
+  txt.split(/\r?\n/).forEach(line=>{const r=parseLine(line,sys);if(!r)return;if(r.error){bad++;return;}
+    if(sys==='geo'){if(r.lon>0&&r.lon>60&&r.lon<82)warn++;addPoint({name:r.name,lat:r.lat,lon:r.lon});}
+    else addPoint({name:r.name,e:r.e,n:r.n,sys});ok++;});
+  return {ok,bad,warn,sys};
+}
+function afterImport(r,extra){
+  let m=r.ok?`<span class="ok">✓ ${r.ok} punto(s) agregados</span>`:'';
+  if(r.bad) m+=` · ${r.bad} línea(s) ignoradas`;
+  if(r.warn) m+=` · <span class="err">${r.warn} con longitud positiva (¿falta el signo − u “W”?)</span>`;
+  if(extra) m+=' · '+extra;
+  if(r.sys&&SYS[r.sys].local&&S.mapSys!=='local'){S.mapSys='local';$('#mapSys').value='local';}
+  if(r.sys&&!SYS[r.sys].local&&!SYS[r.sys].geo&&S.mapSys==='local'){S.mapSys=r.sys;$('#mapSys').value=r.sys;}
+  $('#importMsg').innerHTML=m;view.init=false;refresh();
+  if(saveWarn) $('#importMsg').innerHTML+=` · <span class="err">${saveWarn}</span>`;
+  if(S.points.length&&!S.points.some(p=>p.role==='vol')) $('#importMsg').innerHTML+=' · <b>Abre “Puntos cargados” y marca cuáles son de la voladura.</b>';
+}
+
+function openPointDialog(pre){
+  const fromMap=pre&&pre.e!=null;
+  openModal(`<h3>${fromMap?'Nuevo punto en el mapa':'Agregar punto'}</h3><div class="stack">
+    <label class="f">Nombre<input type="text" id="aName" placeholder="Ej. Pala 03"></label>
+    <label class="f">Tipo<select id="aRole">${roleOptions(fromMap?'eq':'eq',false)}</select></label>
+    ${fromMap?`<p class="hint mono">E ${pre.e.toFixed(1)} · N ${pre.n.toFixed(1)} (${esc(SYS[pre.sys].name)})</p>`:
+    `<label class="f">Coordenadas en<select id="aSys">${sysOptions(S.inSys)}</select></label><label class="f">Coordenadas<input type="text" id="aCoord" placeholder="${esc(exampleFor(S.inSys).split('\n')[0].replace(/^[^;0-9NSns]*;?\s*/,''))}"></label>`}
+    <div id="aMsg" class="hint"></div>
+    <div class="row" style="justify-content:flex-end"><button id="aCancel" class="ghost">Cancelar</button><button id="aOk" class="primary">Agregar</button></div></div>`);
+  setTimeout(()=>$('#aName')&&$('#aName').focus(),50);
+  $('#aCancel').onclick=closeModal;
+  $('#aOk').onclick=()=>{
+    const name=$('#aName').value.trim(),role=$('#aRole').value;
+    if(fromMap){addPoint({name,role,e:pre.e,n:pre.n,sys:pre.sys});}
+    else{const sys=$('#aSys').value;S.inSys=sys;const r=parseLine('X '+$('#aCoord').value,sys);
+      if(!r||r.error){$('#aMsg').innerHTML='<span class="err">No se reconocieron las coordenadas.</span>';return;}
+      if(sys==='geo')addPoint({name,role,lat:r.lat,lon:r.lon});else addPoint({name,role,e:r.e,n:r.n,sys});
+      view.init=false;}
+    closeModal();refresh();
+  };
+}
+$('#btnAdd').onclick=()=>openPointDialog(null);
+
+/* archivos */
+$('#fileIn').onchange=async ev=>{
+  const files=[...ev.target.files];ev.target.value='';let tot={ok:0,bad:0,warn:0,sys:null};
+  for(const f of files){
+    const txt=await f.text();const ext=f.name.split('.').pop().toLowerCase();
+    try{
+      if(ext==='gpx'||/<gpx[\s>]/i.test(txt)){
+        const x=new DOMParser().parseFromString(txt,'application/xml');
+        [...x.getElementsByTagName('wpt')].forEach(w=>{const nm=(w.getElementsByTagName('name')[0]||{}).textContent||'';addPoint({name:nm.trim(),lat:+w.getAttribute('lat'),lon:+w.getAttribute('lon')});tot.ok++;});
+        const nmOf=el=>{for(const c of el.children)if(c.localName==='name')return c.textContent.trim();return '';};
+        [...x.getElementsByTagName('trk')].forEach(t=>{const segs=[...t.getElementsByTagName('trkseg')];segs.forEach((sg,i)=>{const tp=[...sg.getElementsByTagName('trkpt')];
+          const tm=tp[0]&&tp[0].getElementsByTagName('time')[0];const date=tm?tm.textContent.slice(0,10):'';
+          if(addTrack(nmOf(t)+(segs.length>1?' ('+(i+1)+')':''),tp.map(p=>[+p.getAttribute('lat'),+p.getAttribute('lon')]),date))tot.tr=(tot.tr||0)+1;});});
+        [...x.getElementsByTagName('rte')].forEach(r=>{if(addTrack(nmOf(r),[...r.getElementsByTagName('rtept')].map(p=>[+p.getAttribute('lat'),+p.getAttribute('lon')]),''))tot.tr=(tot.tr||0)+1;});
+        tot.sys=tot.sys||'geo';
+      } else if(ext==='kml'||/<kml[\s>]/i.test(txt)){
+        const x=new DOMParser().parseFromString(txt,'application/xml');
+        [...x.getElementsByTagName('Placemark')].forEach(pm=>{const nm0=(pm.getElementsByTagName('name')[0]||{}).textContent||'';
+          [...pm.getElementsByTagName('LineString'),...pm.getElementsByTagName('gx:Track')].forEach(ls=>{const c=(ls.getElementsByTagName('coordinates')[0]||{}).textContent;if(!c)return;
+            const ll=c.trim().split(/\s+/).map(q=>{const [lo,la]=q.split(',').map(Number);return [la,lo];});if(addTrack(nm0.trim(),ll,''))tot.tr=(tot.tr||0)+1;});
+          const pt=pm.getElementsByTagName('Point')[0];if(!pt)return;const c=(pt.getElementsByTagName('coordinates')[0]||{}).textContent;if(!c)return;const [lon,lat]=c.trim().split(',').map(Number);const nm=(pm.getElementsByTagName('name')[0]||{}).textContent||'';addPoint({name:nm.trim(),lat,lon});tot.ok++;});
+        tot.sys=tot.sys||'geo';
+      } else {
+        // CSV/TXT: preguntar sistema
+        await new Promise(res=>{
+          openModal(`<h3>${esc(f.name)}</h3><div class="stack"><label class="f">Las coordenadas del archivo están en<select id="fSys">${sysOptions(S.inSys)}</select></label><label class="f">Importar como<select id="fRole">${roleOptions(S.importRole,true)}</select></label><pre class="mono hint" style="white-space:pre-wrap;max-height:120px;overflow:auto;background:#f6f4ef;padding:8px;border-radius:6px">${esc(txt.split(/\r?\n/).slice(0,5).join('\n'))}</pre><div class="row" style="justify-content:flex-end"><button id="fOk" class="primary">Importar</button></div></div>`);
+          $('#fOk').onclick=()=>{S.inSys=$('#fSys').value;S.importRole=$('#fRole').value;const r=importText(txt,S.inSys);tot.ok+=r.ok;tot.bad+=r.bad;tot.warn+=r.warn;tot.sys=S.inSys;closeModal();res();};
+        });
+      }
+    }catch(e){tot.bad++;}
+  }
+  if(!tot.ok&&!tot.tr){$('#importMsg').innerHTML='<span class="err">No se encontraron puntos ni rutas en el archivo.</span>';return;}
+  afterImport(tot,tot.tr?`<span class="ok">✓ ${tot.tr} ruta(s) para el croquis</span>`:'');
+};
+
+$('#btnDemo').onclick=()=>{
+  S.points=[];S.histId=null;S.name='';nextId=1;S.mapSys='utm18';$('#mapSys').value='utm18';
+  const E0=653700,N0=1061500;let k=1;
+  [[0,0,4,7,'1200'],[110,-70,3,5,'1201'],[20,-150,3,6,'1202']].forEach(([ox,oy,R,Cc,g])=>{for(let r=0;r<R;r++)for(let c=0;c<Cc;c++){addPoint({name:'V'+(k++),role:'vol',e:E0+ox+c*8+(r%2)*4,n:N0+oy+r*7,sys:'utm18'});S.points[S.points.length-1].grp=g;}});
+  [['Pala 01',190,130,'eq'],['Camión 112',-250,95,'eq'],['Perforadora D-04',70,-330,'eq'],['Bulldozer 07',-430,-360,'eq'],['Cargador 03',520,-80,'eq'],['Taller',760,420,'ref']]
+    .forEach(([n,dx,dy,role])=>addPoint({name:n,role,e:E0+dx,n:N0+dy,sys:'utm18'}));
+  ensureRids();S.blastR={};const rsm=S.radii.filter(r=>r.r>0).sort((a,b)=>a.r-b.r)[0];if(rsm)S.blastR['1201']={[rsm.id]:rsm.r+100};
+  if(!S.name){S.name='Ejemplo · Tajo B-12';$('#blastName').value=S.name;}
+  $('#importMsg').innerHTML='<span class="ok">Ejemplo cargado (puntos ficticios).</span>';view.init=false;refresh();
+};
+/* ===== Historial ===== */
+const HKEY='voladura-hist-v1';
+function loadHist(){try{return JSON.parse(localStorage.getItem(HKEY)||'[]')||[];}catch(e){return [];}}
+function saveHist(h){try{localStorage.setItem(HKEY,JSON.stringify(h));return true;}catch(e){return false;}}
+function snapshot(){
+  const C=compute();
+  return {id:S.histId||('h'+Date.now()),name:S.name||'Voladura sin nombre',date:new Date().toISOString(),mapSys:S.mapSys,shape:S.shape,gap:S.gap,
+    radii:JSON.parse(JSON.stringify(S.radii)),blastR:JSON.parse(JSON.stringify(S.blastR||{})),refR:S.refR,
+    points:S.points.map(p=>({name:p.name,role:p.role,grp:p.grp||'',lat:p.lat==null?null:+p.lat.toFixed(7),lon:p.lon==null?null:+p.lon.toFixed(7),le:p.le,ln:p.ln})),
+    nVol:C.groups.length,nEq:S.points.filter(p=>p.role==='eq').length,blasts:C.groups.map(g=>g.name).join(', ')};
+}
+function storeCurrent(){
+  if(!S.points.length) return true;
+  const h=loadHist(),snap=snapshot();const i=h.findIndex(x=>x.id===snap.id);
+  if(i>=0)h[i]=snap;else h.unshift(snap);
+  if(!saveHist(h)) return false;
+  S.histId=snap.id;save();updateHistBtn();return true;
+}
+function updateHistBtn(){const n=loadHist().length;$('#btnHist').textContent='🕘 Historial'+(n?' ('+n+')':'');}
+function clearCurrent(){if(assign)setAssign(null);S.blastR={};S.points=[];S.name='';S.histId=null;$('#blastName').value='';selectedId=null;view.init=false;$('#importMsg').textContent='';$('#mapMsg').textContent='';refresh();}
+$('#btnNew').onclick=()=>{
+  if(!S.points.length){clearCurrent();$('#importMsg').innerHTML='<span class="ok">Lista para una nueva voladura.</span>';return;}
+  openModal(`<h3>Nueva voladura</h3><p class="hint">Se limpian los puntos y las voladuras. Los radios, las rutas y el plano de fondo se conservan.</p>
+    <div class="stack" style="margin-top:12px"><button id="nSave" class="primary">Guardar “${esc(S.name||'Voladura sin nombre')}” en el historial y empezar nueva</button><button id="nNo">Empezar nueva sin guardar</button><button id="nCancel" class="ghost">Cancelar</button><div id="nMsg" class="hint"></div></div>`);
+  $('#nCancel').onclick=closeModal;
+  $('#nNo').onclick=()=>{closeModal();clearCurrent();$('#importMsg').innerHTML='<span class="ok">Lista para una nueva voladura.</span>';};
+  $('#nSave').onclick=()=>{if(!storeCurrent()){$('#nMsg').innerHTML='<span class="err">No hay espacio para guardar en este navegador. Borra voladuras viejas del historial.</span>';return;}
+    const nm=S.name||'Voladura sin nombre';closeModal();clearCurrent();$('#importMsg').innerHTML=`<span class="ok">✓ “${esc(nm)}” quedó en el historial. Lista para una nueva voladura.</span>`;};
+};
+$('#btnHist').onclick=()=>{
+  const draw=()=>{
+    const h=loadHist();
+    let body=h.length?h.map(x=>{const d=new Date(x.date);return `<div style="border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:6px">
+      <div><b>${esc(x.name)}</b>${x.id===S.histId?' <span class="badge" style="background:#e7f0fc;color:#1c64c4">abierta</span>':''}</div>
+      <div class="hint">${d.toLocaleDateString('es-CO',{weekday:'short',day:'numeric',month:'short',year:'numeric'})} ${d.toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'})} · ${x.nVol} voladura${x.nVol===1?'':'s'}${x.blasts?' ('+esc(x.blasts)+')':''} · ${x.nEq} equipo${x.nEq===1?'':'s'}</div>
+      <div class="row" style="gap:6px"><button data-open="${x.id}" class="primary">Abrir</button><button data-hdel="${x.id}" class="ghost">Eliminar</button></div></div>`;}).join('')
+      :'<div class="empty">Todavía no hay voladuras guardadas. Usa “Nueva voladura” para guardar la actual.</div>';
+    openModal(`<h3>Historial de voladuras</h3><p class="hint" style="margin-bottom:10px">Guardado solo en este dispositivo. Al abrir una, la voladura actual se guarda primero.</p><div class="stack" id="hList">${body}</div>
+      ${S.points.length?'<div class="row" style="margin-top:12px"><button id="hSaveCur">Guardar la actual ahora</button></div>':''}
+      <div id="hMsg" class="hint" style="margin-top:8px"></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button id="hClose" class="ghost">Cerrar</button></div>`);
+    $('#hClose').onclick=closeModal;
+    if($('#hSaveCur'))$('#hSaveCur').onclick=()=>{if(storeCurrent())draw();else $('#hMsg').innerHTML='<span class="err">No hay espacio para guardar.</span>';};
+    $('#hList').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;
+      if(b.dataset.hdel){if(b.dataset.sure){const h2=loadHist().filter(x=>x.id!==b.dataset.hdel);saveHist(h2);if(S.histId===b.dataset.hdel){S.histId=null;save();}updateHistBtn();draw();}
+        else{b.dataset.sure='1';b.textContent='¿Seguro? Toca otra vez';b.style.color='#c92a2a';}}
+      if(b.dataset.open){
+        if(S.points.length&&!storeCurrent()){$('#hMsg').innerHTML='<span class="err">No se pudo guardar la voladura actual (sin espacio).</span>';return;}
+        const x=loadHist().find(x=>x.id===b.dataset.open);if(!x)return;
+        S.points=x.points.map(p=>({...p,id:nextId++}));S.name=x.name;S.radii=x.radii;S.blastR=x.blastR||{};if(x.refR!=null)S.refR=x.refR;ensureRids();S.shape=x.shape||'pozo';S.gap=x.gap||50;S.histId=x.id;
+        if(x.mapSys){S.mapSys=x.mapSys;$('#mapSys').value=x.mapSys;}
+        $('#blastName').value=S.name;selectedId=null;view.init=false;closeModal();refresh();updateHistBtn();
+        $('#importMsg').innerHTML=`<span class="ok">Abierta “${esc(x.name)}” del historial. Los cambios se guardan al usar “Nueva voladura” o “Guardar la actual”.</span>`;}
+    };
+  };
+  draw();
+};
+$('#btnClear').onclick=()=>{
+  openModal(`<h3>¿Borrar todos los puntos?</h3><p class="hint">No se guardan en el historial.</p><p class="hint">Se conservan los radios, las rutas y el plano de fondo.</p><div class="row" style="justify-content:flex-end;margin-top:12px"><button id="cNo" class="ghost">Cancelar</button><button id="cYes" class="primary">Borrar</button></div>`);
+  $('#cNo').onclick=closeModal;$('#cYes').onclick=()=>{if(assign)setAssign(null);S.blastR={};S.histId=null;S.points=[];selectedId=null;view.init=false;closeModal();$('#importMsg').textContent='';$('#mapMsg').textContent='';refresh();};
+};
+
+/* controles del mapa */
+$('#mapSys').innerHTML=sysOptions(S.mapSys,false);
+$('#mapSys').onchange=e=>{S.mapSys=e.target.value;view.init=false;refresh();};
+$('#btnFit').onclick=()=>{view.init=false;renderMap();};
+$('#btnTapAdd').onclick=()=>{addMode=!addMode;$('#btnTapAdd').classList.toggle('on',addMode);svg.classList.toggle('adding',addMode);$('#mapMsg').textContent=addMode?'Toca el mapa donde está el equipo para agregarlo.':'';};
+$('#btnHoles').onclick=()=>{S.holeNames=!S.holeNames;$('#btnHoles').classList.toggle('on',S.holeNames);save();renderMap();};
+$('#blastName').value=S.name;$('#blastName').oninput=e=>{S.name=e.target.value;save();};
+$('#btnHoles').classList.toggle('on',!!S.holeNames);
+$('#btnTracks').classList.toggle('on',!!S.showTracks);
+$('#shPozo').onclick=()=>{S.shape='pozo';refresh();};$('#shCont').onclick=()=>{S.shape='cont';refresh();};
+$('#btnTracks').onclick=()=>{S.showTracks=!S.showTracks;$('#btnTracks').classList.toggle('on',S.showTracks);save();renderMap();};
+
+/* ===== Plano de fondo (georreferenciación con 2 puntos) ===== */
+$('#btnBg').onclick=()=>{
+  const has=!!S.bg;
+  openModal(`<h3>Plano de fondo</h3><div class="stack">
+    <p class="hint">Sube una foto o captura del plano (JPG/PNG). Luego toca dos puntos del plano cuyas coordenadas conozcas (cruces de cuadrícula o puntos de tu lista) para ubicarlo. Si tienes el plano en PDF, toma una captura de pantalla.</p>
+    <label class="btn">Elegir imagen<input type="file" id="bgFile" accept="image/*" hidden></label>
+    ${has?`<label class="f">Transparencia del plano<input type="range" id="bgOp" min="0.15" max="1" step="0.05" value="${S.bg.op}"></label>
+      <div class="row"><button id="bgRecal">Volver a calibrar</button><button id="bgDel" class="ghost">Quitar plano</button></div>
+      ${S.bg.sys!==S.mapSys?`<p class="hint err">El plano está calibrado en ${esc(SYS[S.bg.sys].name)}; cambia el mapa a ese sistema para verlo.</p>`:''}`:''}
+    <div class="row" style="justify-content:flex-end"><button id="bgClose" class="ghost">Cerrar</button></div></div>`);
+  $('#bgClose').onclick=closeModal;
+  $('#bgFile').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const img=new Image();img.onload=()=>calibrate(rd.result,img.naturalWidth,img.naturalHeight);img.src=rd.result;};rd.readAsDataURL(f);};
+  if(has){$('#bgOp').oninput=e=>{S.bg.op=+e.target.value;renderMap();};$('#bgOp').onchange=save;
+    $('#bgDel').onclick=()=>{S.bg=null;closeModal();refresh();};
+    $('#bgRecal').onclick=()=>calibrate(S.bg.src,S.bg.w,S.bg.h);}
+};
+function calibrate(src,w,h){
+  const cp=[null,null];let zoom=1,active=0;
+  const ptOpts='<option value="">— escribir coordenadas —</option>'+S.points.map(p=>{const q=worldOf(p);return q?`<option value="${p.id}">${esc(p.name)}</option>`:'';}).join('');
+  openModal(`<h3>Ubicar el plano</h3><div class="stack">
+    <p class="hint" id="cHelp"></p>
+    <div class="row"><button id="cP1" class="on">Punto 1</button><button id="cP2">Punto 2</button><span style="flex:1"></span><button id="cZo">−</button><button id="cZi">+</button></div>
+    <div class="calib-wrap" id="cWrap"><img id="cImg" src="${src}" draggable="false"></div>
+    <div id="cFields"></div>
+    <p class="hint">Coordenadas en: <b>${esc(SYS[S.mapSys].name)}</b> (cámbialo en el selector del mapa si tu plano usa otro sistema).</p>
+    <div id="cMsg" class="hint"></div>
+    <div class="row" style="justify-content:flex-end"><button id="cCancel" class="ghost">Cancelar</button><button id="cOk" class="primary">Aplicar</button></div></div>`);
+  const img=$('#cImg'),wrap=$('#cWrap');
+  const setZoom=()=>{img.style.width=(wrap.clientWidth*zoom)+'px';drawMarks();};
+  const drawMarks=()=>{wrap.querySelectorAll('.calib-mark').forEach(m=>m.remove());const k=img.clientWidth/w;cp.forEach((c,i)=>{if(!c)return;const m=document.createElement('div');m.className='calib-mark';m.textContent=i+1;m.style.left=(c.u*k)+'px';m.style.top=(c.v*k)+'px';wrap.appendChild(m);});};
+  const fields=()=>{
+    $('#cFields').innerHTML=[0,1].map(i=>`<div class="stack" style="gap:6px;margin-bottom:8px;${i===active?'':'opacity:.6'}"><b style="font-size:13px">Punto ${i+1} ${cp[i]?'✓ marcado':'· sin marcar'}</b><select data-cpsel="${i}">${ptOpts}</select><div class="row" style="flex-wrap:nowrap"><input type="text" inputmode="decimal" placeholder="Este" data-cp="${i}" data-k="e" value="${cp[i]&&cp[i].e!=null?cp[i].e:''}"><input type="text" inputmode="decimal" placeholder="Norte" data-cp="${i}" data-k="n" value="${cp[i]&&cp[i].n!=null?cp[i].n:''}"></div></div>`).join('');
+    $('#cHelp').textContent=`Toca en el plano la ubicación del punto ${active+1}. Usa + / − para acercar.`;
+  };
+  const sel=i=>{active=i;$('#cP1').classList.toggle('on',i===0);$('#cP2').classList.toggle('on',i===1);fields();};
+  $('#cP1').onclick=()=>sel(0);$('#cP2').onclick=()=>sel(1);
+  $('#cZi').onclick=()=>{zoom=Math.min(zoom*1.6,12);setZoom();};$('#cZo').onclick=()=>{zoom=Math.max(zoom/1.6,1);setZoom();};
+  img.onload=setZoom;if(img.complete)setTimeout(setZoom,0);
+  img.addEventListener('click',ev=>{const r=img.getBoundingClientRect();const k=w/r.width;const keep=cp[active]||{};cp[active]={...keep,u:(ev.clientX-r.left)*k,v:(ev.clientY-r.top)*k};drawMarks();fields();if(active===0&&!cp[1])sel(1);});
+  $('#cFields').addEventListener('input',ev=>{const t=ev.target;if(t.dataset.cp==null)return;const i=+t.dataset.cp;cp[i]=cp[i]||{};cp[i][t.dataset.k]=num(t.value);});
+  $('#cFields').addEventListener('change',ev=>{const t=ev.target;if(t.dataset.cpsel==null||!t.value)return;const i=+t.dataset.cpsel;const p=S.points.find(p=>p.id===+t.value);const q=worldOf(p);cp[i]=cp[i]||{};cp[i].e=+q[0].toFixed(2);cp[i].n=+q[1].toFixed(2);fields();t.value='';});
+  fields();
+  $('#cCancel').onclick=closeModal;
+  $('#cOk').onclick=()=>{
+    if(!cp[0]||!cp[1]||cp.some(c=>c.u==null||!isFinite(c.e)||!isFinite(c.n))){$('#cMsg').innerHTML='<span class="err">Marca los dos puntos en el plano y escribe sus coordenadas.</span>';return;}
+    // w = a z + b, z = u - i v, w = E + i N
+    const z1=[cp[0].u,-cp[0].v],z2=[cp[1].u,-cp[1].v],w1=[cp[0].e,cp[0].n],w2=[cp[1].e,cp[1].n];
+    const dz=[z2[0]-z1[0],z2[1]-z1[1]],dw=[w2[0]-w1[0],w2[1]-w1[1]],den=dz[0]*dz[0]+dz[1]*dz[1];
+    if(den<1||Math.hypot(dw[0],dw[1])<0.01){$('#cMsg').innerHTML='<span class="err">Los dos puntos están demasiado cerca o tienen las mismas coordenadas.</span>';return;}
+    const a=[(dw[0]*dz[0]+dw[1]*dz[1])/den,(dw[1]*dz[0]-dw[0]*dz[1])/den];
+    const b=[w1[0]-(a[0]*z1[0]-a[1]*z1[1]),w1[1]-(a[0]*z1[1]+a[1]*z1[0])];
+    S.bg={src,w,h,op:S.bg?S.bg.op:0.75,sys:S.mapSys,ar:a[0],ai:a[1],br:b[0],bi:b[1]};
+    closeModal();if(!S.points.length)view.init=false;refresh();
+    $('#mapMsg').innerHTML=`<span class="ok">Plano ubicado. Escala ≈ ${(Math.hypot(a[0],a[1])).toFixed(3)} m por píxel.</span> Revisa que tus puntos GPS caigan donde deben.`;
+  };
+}
+
+/* ===== Exportar ===== */
+const MIME={csv:'text/csv;charset=utf-8',png:'image/png',txt:'text/plain;charset=utf-8'};
+const isTouchDev=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+const downloads={save:async({filename,data})=>{
+  const ext=filename.split('.').pop().toLowerCase(),mime=MIME[ext]||'application/octet-stream';
+  const blob=data instanceof Blob?data:new Blob([data],{type:mime});
+  if(isTouchDev&&navigator.canShare&&window.File){
+    try{const f=new File([blob],filename,{type:mime});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:filename});return {status:'saved'};}}
+    catch(e){if(e&&e.name==='AbortError')throw {code:'declined'};}
+  }
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+  return {status:'saved'};
+}};
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
+function summaryText(){
+  const C=compute();const L=[];
+  L.push('COORDINACIÓN DE VOLADURA'+(S.name?' – '+S.name:''));
+  L.push('Fecha: '+new Date().toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short'}));
+  C.groups.forEach(g=>L.push(`${g.name}: ${g.m.length} punto(s) · ${C.radii.map(r=>(r.label||'Radio')+' '+rOf(r,g.name)+' m').join(' · ')}`));
+  if(C.groups.length) L.push(`(${SYS[S.mapSys].name} · radio medido ${S.shape==='pozo'?'desde cada pozo':'desde el contorno de la voladura'})`);
+  L.push('');L.push('Distancias a la voladura más cercana:');
+  C.rows.forEach(r=>{if(r.d==null)return;const rr=C.radii[r.zone];const st=r.zone<0?'fuera de radios':'DENTRO de '+r.zr+' m'+(rr&&rr.label?' ('+rr.label+')':'')+(C.groups.length>1&&r.zg&&r.zg!==r.gname?' de '+r.zg:'');L.push(`• ${r.p.name}: ${fmtM(r.d)} al ${rumbo(r.az)}${C.groups.length>1?' de '+r.gname:''} – ${st}`);});
+  L.push('');L.push('Vista previa con GPS (±3–5 m). Validar con el plano oficial de planeación.');
+  return L.join('\n');
+}
+function showCopyFallback(text,title){openModal(`<h3>${title}</h3><p class="hint">Mantén presionado el texto para seleccionarlo y copiarlo.</p><textarea rows="12" readonly>${esc(text)}</textarea><div class="row" style="justify-content:flex-end;margin-top:10px"><button id="xClose" class="primary">Listo</button></div>`);$('#xClose').onclick=closeModal;}
+$('#btnCopy').onclick=async()=>{
+  const C=compute();if(!C.rows.length){$('#exportMsg').innerHTML='<span class="err">Aún no hay distancias para copiar.</span>';return;}
+  const t=summaryText();
+  try{await navigator.clipboard.writeText(t);$('#exportMsg').innerHTML='<span class="ok">✓ Resumen copiado. Pégalo en WhatsApp, correo o el reporte.</span>';}
+  catch(e){showCopyFallback(t,'Resumen');}
+};
+function csvText(){
+  const C=compute();const c=v=>{const s=String(v??'');return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};const dn=(v,d)=>v==null?'':v.toFixed(d).replace('.',',');
+  const rows=[['Punto','Tipo','Este','Norte','Latitud','Longitud','Distancia_m','Voladura_cercana','Rumbo','Azimut_grados','Estado']];
+  const byId=new Map(C.rows.map(r=>[r.p.id,r]));
+  C.pts.forEach(o=>{const r=byId.get(o.p.id);const st=r?statusOf(r,C.radii,C.groups.length>1).txt:'';rows.push([o.p.name,ROLE_LABEL[o.p.role],dn(o.w[0],2),dn(o.w[1],2),dn(o.p.lat,7),dn(o.p.lon,7),r&&r.d!=null?dn(r.d,1):'',r&&r.gname?r.gname:(o.p.role==='vol'?(C.groups.find(g=>g.m.some(x=>x.p.id===o.p.id))||{}).name||'':''),r&&r.d!=null?rumbo(r.az):'',r&&r.d!=null?dn(r.az,1):'',st]);});
+  return '﻿'+'sep=;\r\n'+rows.map(r=>r.map(c).join(';')).join('\r\n');
+}
+const fname=ext=>((S.name||'voladura').replace(/[^\w\-áéíóúñÁÉÍÓÚÑ ]+/g,'').trim().replace(/\s+/g,'_')||'voladura')+'_'+(d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))(new Date())+'.'+ext;
+$('#btnCsv').onclick=async()=>{
+  if(!S.points.length){$('#exportMsg').innerHTML='<span class="err">No hay puntos.</span>';return;}
+  const t=csvText();
+  if(!downloads){showCopyFallback(t.replace(/^﻿sep=;\r\n/,''),'Tabla (CSV)');return;}
+  try{await downloads.save({filename:fname('csv'),data:t});$('#exportMsg').innerHTML='<span class="ok">✓ CSV listo (se abre en Excel).</span>';}
+  catch(e){if(e&&e.code==='declined')return;showCopyFallback(t.replace(/^﻿sep=;\r\n/,''),'Tabla (CSV)');}
+};
+$('#btnPng').onclick=async()=>{
+  const ex=renderMap(true);const k=2;
+  const svgStr=`<svg xmlns="http://www.w3.org/2000/svg" width="${ex.W}" height="${ex.H}" font-family="IBM Plex Sans,Helvetica,Arial,sans-serif">${ex.html}</svg>`;
+  const url=URL.createObjectURL(new Blob([svgStr],{type:'image/svg+xml'}));
+  const img=new Image();
+  img.onload=async()=>{
+    const cv=document.createElement('canvas');cv.width=ex.W*k;cv.height=ex.H*k;const g=cv.getContext('2d');g.scale(k,k);g.fillStyle='#fff';g.fillRect(0,0,ex.W,ex.H);g.drawImage(img,0,0);URL.revokeObjectURL(url);
+    let blob;try{blob=await new Promise(r=>cv.toBlob(r,'image/png'));}catch(e){blob=null;}
+    if(downloads&&blob){try{await downloads.save({filename:fname('png'),data:blob});$('#exportMsg').innerHTML='<span class="ok">✓ Imagen lista.</span>';return;}catch(e){if(e&&e.code==='declined')return;}}
+    let du='';try{du=cv.toDataURL('image/png');}catch(e){}
+    openModal(`<h3>Imagen del mapa</h3><p class="hint">Mantén presionada la imagen para guardarla o compartirla.</p>${du?`<img src="${du}" style="width:100%;border:1px solid #ddd;border-radius:8px">`:'<p class="err">No se pudo generar la imagen en este navegador.</p>'}<div class="row" style="justify-content:flex-end;margin-top:10px"><button id="xClose" class="primary">Listo</button></div>`);$('#xClose').onclick=closeModal;
+  };
+  img.onerror=()=>{URL.revokeObjectURL(url);$('#exportMsg').innerHTML='<span class="err">No se pudo generar la imagen.</span>';};
+  img.src=url;
+};
+
+window.addEventListener('resize',()=>scheduleRender());
+if('ResizeObserver' in window) new ResizeObserver(()=>scheduleRender()).observe(svg);
+refresh();updateHistBtn();
+/* modo sin conexión */
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;$('#btnInstall').style.display='inline-flex';});
+$('#btnInstall').onclick=async()=>{if(!deferredInstall)return;deferredInstall.prompt();try{await deferredInstall.userChoice;}catch(e){}deferredInstall=null;$('#btnInstall').style.display='none';};
+const offTag=()=>{$('#offTag').textContent=navigator.onLine?'':' · sin conexión';};
+window.addEventListener('online',offTag);window.addEventListener('offline',offTag);offTag();
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
+</script>
+</body>
+</html>
